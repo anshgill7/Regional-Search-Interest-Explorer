@@ -18,17 +18,171 @@ from sklearn.metrics import (
 from sklearn.preprocessing import StandardScaler
 
 st.set_page_config(
-    page_title="Regional Search Interest Explorer",
+    page_title="RISE — Regional Interest Search Explorer",
     page_icon="🌐",
     layout="wide",
 )
 
+# Bright, eye-pleasing Plotly defaults
+BRIGHT_PALETTE = ["#4F46E5", "#10B981", "#F59E0B", "#EC4899", "#06B6D4", "#8B5CF6", "#F97316", "#14B8A6"]
+px.defaults.template = "plotly_white"
+px.defaults.color_discrete_sequence = BRIGHT_PALETTE
+
+# Custom Light & Vibrant UI Styling
+st.markdown(
+    """
+    <style>
+    /* Soft light canvas */
+    .stApp {
+        background-color: #F8FAFC;
+    }
+    /* Sidebar clean white surface */
+    [data-testid="stSidebar"] {
+        background-color: #FFFFFF;
+        border-right: 1px solid #E2E8F0;
+    }
+    /* Hero Banner */
+    .rise-hero {
+        background: linear-gradient(135deg, #4F46E5 0%, #0EA5E9 55%, #10B981 100%);
+        padding: 1.75rem 2rem;
+        border-radius: 16px;
+        color: #FFFFFF;
+        margin-bottom: 1.25rem;
+        box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.25);
+    }
+    .rise-hero h1 {
+        color: #FFFFFF !important;
+        margin: 0 0 0.35rem 0;
+        font-size: 2.1rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+    }
+    .rise-hero p {
+        color: rgba(255, 255, 255, 0.94);
+        margin: 0;
+        font-size: 1.05rem;
+        line-height: 1.5;
+    }
+    /* Metric cards */
+    [data-testid="stMetric"] {
+        background-color: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-top: 4px solid #4F46E5;
+        padding: 1rem 1.15rem;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    [data-testid="stMetricLabel"] {
+        color: #475569 !important;
+        font-weight: 600 !important;
+    }
+    [data-testid="stMetricValue"] {
+        color: #1E293B !important;
+    }
+    /* Pill-style Tabs */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+        background-color: #FFFFFF;
+        padding: 8px;
+        border-radius: 12px;
+        border: 1px solid #E2E8F0;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+    }
+    .stTabs [data-baseweb="tab"] {
+        border-radius: 8px;
+        padding: 8px 16px;
+        font-weight: 600;
+        color: #475569;
+        border: none;
+    }
+    .stTabs [aria-selected="true"] {
+        background: linear-gradient(135deg, #4F46E5, #0EA5E9) !important;
+        color: #FFFFFF !important;
+        box-shadow: 0 4px 10px rgba(79, 70, 229, 0.25);
+    }
+    /* Expander polish */
+    [data-testid="stExpander"] {
+        background-color: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 12px;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+    }
+    /* Persona Cards */
+    .persona-card {
+        background: #FFFFFF;
+        border-radius: 14px;
+        padding: 1.1rem 1.25rem;
+        border: 1px solid #E2E8F0;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+        margin-bottom: 0.75rem;
+        height: 100%;
+    }
+    .persona-badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 DATA_PATH = os.path.join("data", "regional_cluster_results.csv")
 
-st.title("🌐 Regional Search Interest Explorer")
-st.caption(
-    "Explore regional Google Trends profiles, compare clustering configurations, "
-    "and identify search patterns that may warrant further investigation."
+# Embedded benchmark fallback: enables app.py to run standalone anywhere without external files
+EMBEDDED_BENCHMARK_CSV = """Region,Education,Jobs,Agriculture,Politics,Sports,Tourism,Cluster
+Madhya Pradesh,58,14,7,1,17,3,0
+Assam,40,17,8,3,28,4,0
+Tripura,39,12,7,3,35,4,0
+Odisha,37,23,9,2,26,3,0
+Jammu and Kashmir,37,21,9,3,25,5,0
+Himachal Pradesh,36,24,8,2,24,6,0
+Bihar,34,15,22,3,24,2,0
+Chhattisgarh,33,22,11,2,29,3,0
+Punjab,32,31,7,2,25,3,0
+Jharkhand,32,25,9,2,29,3,0
+West Bengal,32,24,5,3,31,5,0
+Arunachal Pradesh,32,10,10,5,35,8,0
+Nagaland,32,10,7,3,44,4,0
+Chandigarh,31,31,4,2,28,4,0
+Uttarakhand,31,29,9,2,26,3,0
+Haryana,31,29,7,2,27,4,0
+Uttar Pradesh,31,27,11,2,26,3,0
+Andaman and Nicobar Islands,31,17,8,3,29,12,0
+Rajasthan,30,21,17,2,26,4,0
+Sikkim,30,16,7,4,30,13,0
+Delhi,28,31,5,3,28,5,0
+Dadra and Nagar Haveli,28,29,6,2,32,3,0
+Meghalaya,28,10,4,2,52,4,1
+Puducherry,27,34,7,3,25,4,0
+Daman and Diu,24,31,5,2,34,4,0
+Gujarat,24,29,7,2,33,5,0
+Manipur,24,8,5,2,59,2,1
+Tamil Nadu,23,38,6,3,26,4,0
+Karnataka,23,38,6,2,28,3,0
+Maharashtra,23,33,6,2,31,5,0
+Andhra Pradesh,20,48,8,1,20,3,0
+Telangana,20,46,6,2,23,3,0
+Goa,19,35,5,1,34,6,0
+Lakshadweep,19,0,0,0,81,0,1
+Mizoram,18,5,3,2,70,2,1
+Kerala,17,22,3,2,52,4,1"""
+
+st.markdown(
+    """
+    <div class="rise-hero">
+        <h1>🌐 RISE: Regional Interest Search Explorer</h1>
+        <p>
+            <strong>Discover what different regions care about most.</strong>
+            RISE groups states and regions with similar public search interests into easy-to-understand
+            behavioral personas — no data science background required.
+        </p>
+    </div>
+    """,
+    unsafe_allow_html=True,
 )
 
 def rewind_geojson_for_plotly(geojson):
@@ -85,7 +239,7 @@ def load_geojson(path):
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
 
-def load_and_clean_dataset(uploaded_file_or_path):
+def load_and_clean_dataset(uploaded_file_or_path, missing_treatment="fill_zero"):
     """
     Load and clean a CSV file. Supports:
     1. Standard regional tables with 'Region' and topic columns.
@@ -102,8 +256,13 @@ def load_and_clean_dataset(uploaded_file_or_path):
     elif isinstance(uploaded_file_or_path, bytes):
         content_bytes = uploaded_file_or_path
     else:
-        with open(uploaded_file_or_path, "rb") as f:
-            content_bytes = f.read()
+        if not os.path.exists(uploaded_file_or_path) and (
+            uploaded_file_or_path == DATA_PATH or os.path.basename(uploaded_file_or_path) == "regional_cluster_results.csv"
+        ):
+            content_bytes = EMBEDDED_BENCHMARK_CSV.encode("utf-8")
+        else:
+            with open(uploaded_file_or_path, "rb") as f:
+                content_bytes = f.read()
 
     # Try common encodings
     for encoding in ("utf-8", "utf-8-sig", "latin-1", "cp1252"):
@@ -177,10 +336,12 @@ def load_and_clean_dataset(uploaded_file_or_path):
             cleaned = str(col).strip()
         rename_dict[col] = cleaned
 
+    n_raw_rows = len(raw_df)
     df = raw_df.rename(columns=rename_dict)
     df["Region"] = df["Region"].astype(str).str.strip()
     df = df[df["Region"].str.len() > 0]
     df = df[~df["Region"].str.lower().isin(["region", "subregion", "state", "nan", "null", "none"])]
+    n_after_region_filter = len(df)
 
     # Potential topic columns: exclude non-feature and metadata columns
     excluded = {"region", "cluster", "pc1", "pc2"}
@@ -190,9 +351,13 @@ def load_and_clean_dataset(uploaded_file_or_path):
     ]
 
     valid_topics = []
+    lt1_counts = {}
     for col in candidate_topics:
         s = df[col].astype(str).str.strip()
-        # Convert Google Trends '<1' (minimal non-zero search volume) to 0.5
+        # Count Google Trends '<1' values before converting
+        lt1_mask = s.str.match(r"^<\s*1%?$", na=False)
+        lt1_counts[col] = int(lt1_mask.sum())
+        # Convert '<1' (minimal non-zero search volume) to 0.5
         s = s.str.replace(r"^<\s*1%?$", "0.5", regex=True)
         s = s.str.replace("%", "", regex=False).str.replace(",", "", regex=False).str.strip()
         numeric_series = pd.to_numeric(s, errors="coerce")
@@ -203,14 +368,48 @@ def load_and_clean_dataset(uploaded_file_or_path):
     if not valid_topics:
         raise ValueError("Could not find any numeric search-interest topic columns in the uploaded file.")
 
-    # Fill missing values with 0.0 (Google Trends standard for negligible volume)
-    df[valid_topics] = df[valid_topics].fillna(0.0)
-    df = df.drop_duplicates(subset=["Region"]).reset_index(drop=True)
+    # Track missing values before fill
+    missing_before_fill = {t: int(df[t].isna().sum()) for t in valid_topics}
+
+    # Handle missing values according to user strategy
+    if missing_treatment == "drop_rows":
+        n_before_drop = len(df)
+        df = df.dropna(subset=valid_topics).reset_index(drop=True)
+        fill_desc = f"Dropped rows with missing values ({n_before_drop - len(df)} regional rows omitted)"
+    else:
+        # Fill missing values with 0.0 (Google Trends standard for negligible volume)
+        df[valid_topics] = df[valid_topics].fillna(0.0)
+        fill_desc = "0.0 — Google Trends convention for negligible volume"
+
+    # Track and remove duplicate regions with explicit policy documentation
+    n_before_dedup = len(df)
+    duplicate_mask = df.duplicated(subset=["Region"], keep="first")
+    duplicate_names = df.loc[duplicate_mask, "Region"].unique().tolist()
+    df = df.drop_duplicates(subset=["Region"], keep="first").reset_index(drop=True)
+    n_duplicates = n_before_dedup - len(df)
 
     if len(df) < 3:
         raise ValueError(f"At least three valid regions are required for clustering (found {len(df)}).")
 
-    return df[["Region"] + valid_topics].copy(), valid_topics
+    preprocess_meta = {
+        "region_col_detected": region_col,
+        "n_raw_rows": n_raw_rows,
+        "n_after_region_filter": n_after_region_filter,
+        "final_region_count": len(df),
+        "valid_topics": list(valid_topics),
+        "excluded_columns": [c for c in candidate_topics if c not in valid_topics],
+        "lt1_conversions": {t: lt1_counts.get(t, 0) for t in valid_topics},
+        "total_lt1": sum(lt1_counts.get(t, 0) for t in valid_topics),
+        "missing_before_fill": missing_before_fill,
+        "total_missing": sum(missing_before_fill.values()),
+        "fill_strategy": fill_desc,
+        "duplicates_dropped": n_duplicates,
+        "duplicate_names": duplicate_names,
+        "duplicate_policy": "Retained first occurrence ('keep=first'); discarded subsequent duplicate rows",
+        "scaling": "StandardScaler (Z-score: μ=0, σ=1)",
+    }
+
+    return df[["Region"] + valid_topics].copy(), valid_topics, preprocess_meta
 
 def k_medians(X, k, max_iter=100, random_state=42):
     rng = np.random.default_rng(random_state)
@@ -256,70 +455,154 @@ def safe_metrics(X, labels, distance):
     dbi = davies_bouldin_score(X, labels)
     return float(sil), float(dbi)
 
-# Sidebar: data source
-st.sidebar.header("Data")
-uploaded = st.sidebar.file_uploader("Upload a regional CSV", type=["csv"])
+# -------------------------------------------------------------
+# SIDEBAR: GUIDED WORKFLOW FOR NONTECHNICAL USERS
+# -------------------------------------------------------------
+st.sidebar.header("👁️ Presentation View")
+view_mode = st.sidebar.radio(
+    "Audience Focus",
+    ["📋 Executive View (Insights First)", "🔬 Technical View (Show All Numbers)"],
+    index=0,
+    help="Executive View emphasizes plain-English personas, policy insights, and clean visuals, moving raw numerical matrices, scores, and diagnostics into on-demand drawers. Technical View displays all numeric matrices and statistical diagnostics upfront."
+)
+is_tech = (view_mode == "🔬 Technical View (Show All Numbers)")
 
-try:
-    if uploaded is not None:
-        data, detected_topics = load_and_clean_dataset(uploaded)
-        data_source = f"Uploaded ({uploaded.name})"
-    else:
-        data, detected_topics = load_and_clean_dataset(DATA_PATH)
-        data_source = "Project dataset"
-except Exception as exc:
-    st.error(f"Could not load the dataset: {exc}")
-    st.stop()
-
-st.sidebar.caption(f"Source: {data_source} · {len(data)} regions · {len(detected_topics)} detected topics")
-
-# Topic selector: allows custom selection of active topics
-selected_topics = st.sidebar.multiselect(
-    "Active search topics",
-    options=detected_topics,
-    default=detected_topics,
-    help="Select which search topics to include in the clustering model."
+st.sidebar.header("📁 Step 1: Choose Dataset")
+data_mode = st.sidebar.radio(
+    "Data Source",
+    ["🇮🇳 Standard India Benchmark (36 States & UTs)", "📤 Upload My Own CSV"],
+    index=0,
+    help="Use the included 36-region India dataset or upload a custom Google Trends CSV export."
 )
 
-if len(selected_topics) < 1:
-    st.warning("Please select at least one search topic from the sidebar.")
+sample_template_bytes = None
+if os.path.exists(DATA_PATH):
+    with open(DATA_PATH, "rb") as f:
+        sample_template_bytes = f.read()
+else:
+    sample_template_bytes = EMBEDDED_BENCHMARK_CSV.encode("utf-8")
+
+uploaded = None
+raw_file_target = DATA_PATH
+data_source = "India Benchmark Dataset"
+
+if data_mode == "📤 Upload My Own CSV":
+    uploaded = st.sidebar.file_uploader(
+        "Upload a regional CSV",
+        type=["csv"],
+        help="Upload a CSV with one region column (states, cities, provinces) and numeric topic columns."
+    )
+    if sample_template_bytes:
+        st.sidebar.download_button(
+            "📥 Download Example CSV Template",
+            sample_template_bytes,
+            file_name="sample_regional_search_template.csv",
+            mime="text/csv",
+            help="Download a working sample CSV file to verify your column layout."
+        )
+    if uploaded is None:
+        st.sidebar.info("👆 Please select a CSV file above to begin, or switch back to the Standard India Benchmark.")
+        st.stop()
+    raw_file_target = uploaded
+
+# Preliminary inspection to detect columns and validate
+try:
+    preview_df, detected_topics, _ = load_and_clean_dataset(raw_file_target, missing_treatment="fill_zero")
+    if uploaded is not None:
+        data_source = f"Uploaded ({uploaded.name})"
+        st.sidebar.success(f"✅ File Valid: {len(preview_df)} regions, {len(detected_topics)} topics detected.")
+    else:
+        st.sidebar.caption(f"Loaded: 36 Indian States & UTs · {len(detected_topics)} topics")
+except Exception as exc:
+    st.sidebar.error(f"❌ File validation failed: {exc}")
+    if sample_template_bytes:
+        st.sidebar.download_button(
+            "📥 Download Working Example CSV",
+            sample_template_bytes,
+            file_name="example_regional_search.csv",
+            mime="text/csv",
+            help="Compare your file against this working sample."
+        )
+    st.error(f"Could not load the dataset: {exc}. Please verify your CSV layout against the downloadable template.")
     st.stop()
 
+# -------------------------------------------------------------
+# STEP 2: GROUPING SETTINGS (SENSIBLE DEFAULTS + ADVANCED EXPANDER)
+# -------------------------------------------------------------
+st.sidebar.header("🎯 Step 2: Settings")
+st.sidebar.caption("Sensible defaults: 2 groups, all topics, standard K-Means.")
+
+# Default values
+default_k = 2
+default_topics = list(detected_topics)
+default_algorithm = "K-Means (Euclidean)"
+default_missing = "fill_zero"
+default_n_init = 20
+
+# Advanced settings expander
+with st.sidebar.expander("⚙️ Advanced Settings (Optional)", expanded=False):
+    st.caption("Fine-tune how the algorithm groups your data:")
+
+    # 1. K selection with plain English explanation
+    max_k = min(8, len(preview_df) - 1)
+    k = st.slider(
+        "Number of Groups (K)",
+        min_value=2,
+        max_value=max_k,
+        value=default_k,
+        help="K is the number of distinct groups (or personas) the algorithm will divide your regions into. Default is 2."
+    )
+
+    # 2. Topic selection
+    selected_topics = st.multiselect(
+        "Search Topics to Include",
+        options=detected_topics,
+        default=default_topics,
+        help="Select which search topics the algorithm should examine when comparing regions. By default, all detected topics are included."
+    )
+    if len(selected_topics) < 1:
+        st.warning("Please keep at least one search topic selected.")
+        st.stop()
+
+    # 3. Algorithm selection with everyday explanation
+    alg_options = {
+        "K-Means (Standard Euclidean — groups by arithmetic averages)": "K-Means (Euclidean)",
+        "K-Medians (Manhattan L1 — uses medians to resist viral spikes)": "K-Medians (Manhattan)",
+    }
+    selected_alg_label = st.selectbox(
+        "Grouping Algorithm",
+        list(alg_options.keys()),
+        index=0,
+        help="K-Means is the academic standard (groups by average search score). K-Medians is an outlier-resilient alternative using medians."
+    )
+    algorithm = alg_options[selected_alg_label]
+
+    # 4. Missing value treatment
+    missing_options = {
+        "Fill with 0.0 (Recommended: Treats missing as negligible search volume)": "fill_zero",
+        "Drop regions with missing values": "drop_rows",
+    }
+    missing_sel_label = st.selectbox(
+        "Missing-Value Handling",
+        list(missing_options.keys()),
+        index=0,
+        help="How to handle empty or blank cells. In Google Trends, missing values usually mean search activity was negligible."
+    )
+    missing_treatment = missing_options[missing_sel_label]
+
+    # 5. Stability runs
+    n_init = st.slider(
+        "Model Stability Iterations",
+        5, 30, 20, step=5,
+        help="Number of random starting attempts tested to find the most mathematically stable grouping. Default is 20."
+    )
+
+# Load the final dataset with the selected missing_treatment
+data, detected_topics, preprocess_meta = load_and_clean_dataset(raw_file_target, missing_treatment=missing_treatment)
 TOPICS = selected_topics
 
-# Sidebar: model controls
-st.sidebar.header("🎯 Regional Grouping Settings")
-
-alg_options = {
-    "K-Medians (Recommended: Resilient to Outliers)": "K-Medians (Manhattan)",
-    "K-Means (Standard Averages)": "K-Means (Euclidean)",
-}
-selected_alg_label = st.sidebar.selectbox(
-    "Grouping Method",
-    list(alg_options.keys()),
-    help="How the model groups regions. K-Medians prevents isolated sudden search spikes from skewing the results; K-Means groups by standard arithmetic averages."
-)
-algorithm = alg_options[selected_alg_label]
-
-max_k = min(8, len(data) - 1)
-if max_k <= 2:
-    k = 2
-    st.sidebar.caption("Number of groups: 2 (maximum for dataset size)")
-else:
-    k = st.sidebar.slider(
-        "Number of Regional Groups (K)",
-        2, max_k, 2,
-        help="Select how many distinct regional profiles or behavioral personas you want to discover."
-    )
-
-with st.sidebar.expander("⚙️ Advanced Model Tuning (Optional)", expanded=False):
-    n_init = st.slider(
-        "Stability Iterations",
-        5, 30, 20, step=5,
-        help="How many times the algorithm tests random starting points to find the most mathematically stable groups. 20 is the recommended default."
-    )
-
-run = st.sidebar.button("🚀 Update Grouping Model", type="primary", use_container_width=True)
+st.sidebar.markdown("---")
+run = st.sidebar.button("🚀 Run Analysis", type="primary", use_container_width=True)
 
 # Keep computed result in session state; recalculate when controls or data change.
 data_hash = int(pd.util.hash_pandas_object(data[["Region"] + TOPICS]).sum())
@@ -389,11 +672,35 @@ metrics = st.session_state.metrics
 
 # Header metrics
 counts = result["Cluster"].value_counts().sort_index()
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Regions analysed", len(result))
-c2.metric("Topics", len(TOPICS))
-c3.metric("Clusters", result["Cluster"].nunique())
-c4.metric("Largest cluster", int(counts.max()))
+
+sil = metrics["silhouette"]
+if sil > 0.35:
+    separation_badge = "🟢 High Separation"
+elif sil > 0.15:
+    separation_badge = "🟡 Moderate Separation"
+else:
+    separation_badge = "🟠 Subtle Distinction"
+
+if not is_tech:
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Geographic Scope", f"{len(result)} Regions", help="Total states and union territories analyzed")
+    c2.metric("Discovered Personas", f"{result['Cluster'].nunique()} Distinct Archetypes", help="Number of distinct behavioral clusters discovered")
+    c3.metric("Grouping Quality", separation_badge, help="Clustering distinctness evaluated by Silhouette index")
+    c4.metric("Active Search Topics", f"{len(TOPICS)} Focus Areas", help="Number of active search terms modeled")
+
+    with st.expander("🔢 View Core Numerical Counts & Objective", expanded=False):
+        nc1, nc2, nc3, nc4 = st.columns(4)
+        nc1.metric("Exact Region Count", len(result))
+        nc2.metric("Topic Dimensions", len(TOPICS))
+        nc3.metric("Number of Clusters (K)", result["Cluster"].nunique())
+        nc4.metric("Largest Cluster Size", int(counts.max()))
+        st.caption(f"Clustering Objective ({metrics['objective_name']}): {metrics['objective']:.2f} · 2D Projection Variance: {metrics['variance']:.1%}")
+else:
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Regions analysed", len(result))
+    c2.metric("Topics", len(TOPICS))
+    c3.metric("Clusters", result["Cluster"].nunique())
+    c4.metric("Largest cluster", int(counts.max()))
 
 tabs = st.tabs([
     "Overview",
@@ -407,7 +714,106 @@ tabs = st.tabs([
 ])
 
 with tabs[0]:
-    st.subheader("Regional search-interest overview")
+    st.subheader("Regional Search-Interest Overview & Discovered Groups")
+
+    # ── Context Banner: Relative Interest Clarification ──
+    st.info(
+        "ℹ️ **Essential Data Context — Relative Interest, Not Raw Search Counts:**\n\n"
+        "Google Trends scores are **relative proportions** (0 to 100) within each region, not raw query counts or census population measures. "
+        "A high score means a topic accounts for a larger share of searches *within that specific state* compared to other states. "
+        "Similarly, lower search interest does not measure lack of genuine public need, unemployment, or awareness."
+    )
+
+    # ── Lead with Plain-Language Personas & What Differs Between Groups ──
+    st.markdown("### 👥 Discovered Regional Personas: Who They Are & How They Differ")
+    st.caption("A plain-language summary of what the algorithm discovered across your active topics:")
+
+    # Compute original means for plain-language reporting
+    original_profiles_calc = data.copy()
+    original_profiles_calc["Cluster"] = result["Cluster"].values
+    og_means_summary = original_profiles_calc.groupby("Cluster")[TOPICS].mean().round(1)
+
+    TOPIC_ICONS = {
+        "Education": "🎓",
+        "Jobs": "💼",
+        "Agriculture": "🌾",
+        "Politics": "🏛️",
+        "Sports": "⚽",
+        "Tourism": "✈️",
+    }
+    CARD_ACCENTS = ["#4F46E5", "#10B981", "#F59E0B", "#EC4899", "#06B6D4", "#8B5CF6"]
+
+    p_cols = st.columns(min(4, k))
+    for idx, c_id in enumerate(sorted(result["Cluster"].unique())):
+        c_regions = result[result["Cluster"] == c_id]["Region"].tolist()
+        c_z = profiles.loc[c_id].sort_values(ascending=False)
+        c_og = og_means_summary.loc[c_id].sort_values(ascending=False)
+        accent = CARD_ACCENTS[idx % len(CARD_ACCENTS)]
+        top_topic_name = c_z.index[0]
+        top_icon = TOPIC_ICONS.get(top_topic_name, "📌")
+
+        if not is_tech:
+            top_traits = [f"{TOPIC_ICONS.get(t, '✨')} <b>{t}</b> (Strong Focus)" for t in c_z.index if c_z[t] > 0.15][:3]
+            if not top_traits:
+                top_traits = [f"{TOPIC_ICONS.get(t, '✨')} <b>{t}</b>" for t in c_z.index[:2]]
+            low_traits = [f"{t}" for t in c_z.index if c_z[t] < -0.15][-2:]
+            low_str = ", ".join(low_traits) if low_traits else "Balanced across topics"
+            sample_str = ", ".join(c_regions[:4]) + ("..." if len(c_regions) > 4 else "")
+            pct_share = int(len(c_regions) / len(result) * 100)
+
+            with p_cols[idx % len(p_cols)]:
+                st.markdown(
+                    f"""
+                    <div class="persona-card" style="border-top: 5px solid {accent};">
+                        <span class="persona-badge" style="background-color: {accent}18; color: {accent};">
+                            {top_icon} {top_topic_name}-Led Persona · {len(c_regions)} Regions ({pct_share}%)
+                        </span>
+                        <h4 style="margin: 0.25rem 0 0.6rem 0; color: #1E293B;">Group {c_id}: {top_topic_name} &amp; Related</h4>
+                        <div style="font-size: 0.92rem; color: #334155; margin-bottom: 0.5rem;">
+                            <strong style="color: #059669;">🟢 Standout Interests:</strong><br/>
+                            {'<br/>'.join(top_traits)}
+                        </div>
+                        <div style="font-size: 0.88rem; color: #64748B; margin-bottom: 0.6rem;">
+                            <strong style="color: #E11D48;">🔻 Lower Focus:</strong> {low_str}
+                        </div>
+                        <div style="font-size: 0.82rem; color: #64748B; border-top: 1px solid #F1F5F9; padding-top: 0.5rem;">
+                            <strong>Examples:</strong> {sample_str}
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+        else:
+            top_traits = [f"**{t}** ({c_og[t]:.0f}/100, {c_z[t]:+.1f}σ)" for t in c_z.index if c_z[t] > 0.15][:3]
+            if not top_traits:
+                top_traits = [f"**{t}** ({c_og[t]:.0f}/100)" for t in c_z.index[:2]]
+            low_traits = [f"**{t}** ({c_og[t]:.0f}/100, {c_z[t]:+.1f}σ)" for t in c_z.index if c_z[t] < -0.15][-2:]
+
+            with p_cols[idx % len(p_cols)]:
+                with st.container(border=True):
+                    st.markdown(f"#### {top_icon} Group {c_id}")
+                    st.caption(f"{len(c_regions)} regions ({int(len(c_regions)/len(result)*100)}% of total)")
+                    st.markdown(f"**🟢 Key Defining Interests:**  \n{', '.join(top_traits)}")
+                    st.markdown(f"**🔴 Below-Average Focus:**  \n{', '.join(low_traits) if low_traits else 'Balanced across topics'}")
+                    st.caption(f"**Sample States:** {', '.join(c_regions[:4])}{'...' if len(c_regions) > 4 else ''}")
+
+    # On-demand mathematical profile inspection
+    with st.expander("🔢 Inspect Statistical Centroid Deviations (Z-Scores & Feature Vectors)", expanded=is_tech):
+        st.caption("Standardized Z-scores (deviations from national average, σ) representing each cluster centroid:")
+        st.dataframe(profiles.round(2), use_container_width=True)
+
+    # Highlight key contrast between groups
+    if k == 2:
+        top_c0 = profiles.loc[0].idxmax()
+        top_c1 = profiles.loc[1].idxmax()
+        contrast_c0 = f"driven primarily by relative demand in **{top_c0}**" if not is_tech else f"driven primarily by relative demand in **{top_c0}** ({profiles.loc[0][top_c0]:+.2f}σ)"
+        contrast_c1 = f"exceptional concentration in **{top_c1}**" if not is_tech else f"exceptional concentration in **{top_c1}** ({profiles.loc[1][top_c1]:+.2f}σ)"
+        st.warning(
+            f"⚡ **Main Difference Between the Two Groups:**\n\n"
+            f"- **Group 0** ({len(result[result['Cluster'] == 0])} regions) is {contrast_c0}, representing institutional skilling and socio-economic career search patterns.\n\n"
+            f"- **Group 1** ({len(result[result['Cluster'] == 1])} regions) is dominated by an {contrast_c1}, reflecting a specialized recreational/regional search profile with lower relative query share in formal job portals."
+        )
+
     left, right = st.columns([1.15, 1])
     with left:
         chart_data = counts.rename("Regions").reset_index()
@@ -423,7 +829,7 @@ with tabs[0]:
             color="Cluster",
             title="Regional Distribution Across Clusters",
             text="Regions",
-            color_discrete_sequence=px.colors.qualitative.Set2
+            color_discrete_sequence=BRIGHT_PALETTE
         )
 
         fig.update_layout(
@@ -450,24 +856,115 @@ with tabs[0]:
             - **Active Search Topics ({len(TOPICS)}):** {', '.join(f'`{t}`' for t in TOPICS)}
             """
         )
-        with st.expander("📐 Technical Model Parameters", expanded=False):
+        with st.expander("📐 Detailed Technical Model Parameters (Click to view)", expanded=False):
             st.caption("Mathematical metrics for data science and statistical validation:")
             st.write(f"- Distance Metric: {metrics['distance'].title()}")
             st.write(f"- Objective ({metrics['objective_name']}): {metrics['objective']:.2f}")
             st.write(f"- 2D Projection Variance: {metrics['variance']:.1%}")
             st.write(f"- Tested Iterations: {n_init}")
 
-    st.subheader("Regional assignments")
-    st.dataframe(
-        result[["Region", "Cluster"] + TOPICS].sort_values(["Cluster", "Region"]),
-        use_container_width=True,
-        hide_index=True,
-    )
+    # ── Preprocessing & data-quality summary (Changes 3, 5) ──
+    with st.expander("🔍 Data Preprocessing Summary & Audit", expanded=False):
+        pp_col1, pp_col2, pp_col3, pp_col4 = st.columns(4)
+        pp_col1.metric("Raw Rows Read", preprocess_meta["n_raw_rows"])
+        pp_col2.metric("Valid Regions", preprocess_meta["final_region_count"])
+        pp_col3.metric("Topics Detected", len(preprocess_meta["valid_topics"]))
+        pp_col4.metric("Duplicates Dropped", preprocess_meta["duplicates_dropped"])
+
+        st.markdown("**Pipeline steps applied:**")
+        st.markdown(
+            f"1. **Region column detected:** `{preprocess_meta['region_col_detected']}`\n"
+            f"2. **Rows after region filtering:** {preprocess_meta['n_after_region_filter']} "
+            f"(dropped {preprocess_meta['n_raw_rows'] - preprocess_meta['n_after_region_filter']} non-region rows)\n"
+            f"3. **Duplicate regions handling:** {preprocess_meta['duplicates_dropped']} duplicate row(s) removed. "
+            f"*(Policy: {preprocess_meta['duplicate_policy']})*\n"
+            f"4. **`<1` conversions → 0.5:** {preprocess_meta['total_lt1']} cells across all topics\n"
+            f"5. **Missing values filled → 0.0:** {preprocess_meta['total_missing']} cells "
+            f"({preprocess_meta['fill_strategy']})\n"
+            f"6. **Feature scaling:** {preprocess_meta['scaling']}"
+        )
+        if preprocess_meta["duplicates_dropped"] > 0:
+            st.warning(
+                f"⚠️ **Duplicate regions detected ({preprocess_meta['duplicates_dropped']}):** "
+                f"`{', '.join(preprocess_meta['duplicate_names'])}`. "
+                f"The earliest row was retained and subsequent duplicate entries were omitted. "
+                f"If subsequent rows contain updated data, deduplicate prior to uploading."
+            )
+        if preprocess_meta["excluded_columns"]:
+            st.markdown(f"7. **Excluded columns** (non-numeric or metadata): `{'`, `'.join(preprocess_meta['excluded_columns'])}`")
+
+        # Missingness breakdown by topic
+        miss_df = pd.DataFrame({
+            "Topic": preprocess_meta["valid_topics"],
+            "Missing (NaN) before fill": [preprocess_meta["missing_before_fill"].get(t, 0) for t in preprocess_meta["valid_topics"]],
+            "<1 conversions": [preprocess_meta["lt1_conversions"].get(t, 0) for t in preprocess_meta["valid_topics"]],
+        })
+        if miss_df["Missing (NaN) before fill"].sum() > 0 or miss_df["<1 conversions"].sum() > 0:
+            st.markdown("**Missingness & special-value breakdown by topic:**")
+            st.dataframe(miss_df, hide_index=True, use_container_width=True)
+        else:
+            st.caption("No missing values or `<1` entries detected in the active dataset.")
+
+        st.info(
+            f"**Why {preprocess_meta['fill_strategy']}?** Google Trends reports missing values when a topic has negligible "
+            "search volume in a region. Treating these as 'no measured interest' is appropriate when the source confirms negligible activity. "
+            "If your dataset uses a different convention, configure this in Sidebar > Advanced Settings."
+        )
+
+    st.subheader("Regional Assignments")
+    if not is_tech:
+        assign_summary = result[["Region", "Cluster"]].sort_values(["Cluster", "Region"]).copy()
+        assign_summary["Assigned Persona"] = assign_summary["Cluster"].apply(lambda c: f"Persona Group {c}")
+        st.dataframe(
+            assign_summary[["Region", "Assigned Persona"]],
+            use_container_width=True,
+            hide_index=True,
+        )
+        with st.expander("🔢 View Complete Search Score Matrix (0–100 Scores per Topic)", expanded=False):
+            st.dataframe(
+                result[["Region", "Cluster"] + TOPICS].sort_values(["Cluster", "Region"]),
+                use_container_width=True,
+                hide_index=True,
+            )
+    else:
+        st.dataframe(
+            result[["Region", "Cluster"] + TOPICS].sort_values(["Cluster", "Region"]),
+            use_container_width=True,
+            hide_index=True,
+        )
+
+    # ── Dataset Documentation & Methodological Limitations (Changes 7 & 10) ──
+    doc_col1, doc_col2 = st.columns(2)
+    with doc_col1:
+        with st.expander("📂 Active Dataset Documentation", expanded=False):
+            st.markdown(
+                f"""
+                - **Data Source:** {data_source} (Google Trends Regional Relative Search Volume)
+                - **Geographic Coverage:** {len(result)} administrative units (Indian States & Union Territories)
+                - **Monitored Search Topics:** {', '.join(f'`{t}`' for t in TOPICS)}
+                - **Temporal Window:** 12-month rolling aggregated query index (normalized 0–100 scale per topic)
+                - **Topic Identification:** Matched against standard Google Trends categorical topic entities
+                - **Data Integrity:** `<1` volumes converted to 0.5; missing cells treated as 0.0 (negligible volume)
+                - **Special Handling:** Ladakh search queries were historically aggregated under Jammu & Kashmir; displayed with transparent 'No Data Available' status on maps.
+                """
+            )
+    with doc_col2:
+        with st.expander("⚠️ Analytical Limitations & Governance", expanded=False):
+            st.markdown(
+                """
+                - **Relative, Not Absolute Search Volume:** Google Trends normalizes by total query volume in that region. A score of 100 in Sikkim reflects topic priority within Sikkim, not more total queries than Maharashtra.
+                - **Sensitivity to Topic Selection:** Clustering partitions depend strictly on the included features. Adding or removing topics shifts cluster boundaries.
+                - **Temporal Snapshot:** Reflects queries within the specified time window; cyclical events (e.g. entrance exams, election season, sports tournaments) cause temporary spikes.
+                - **Sample Size ($N=36$):** With 36 regional units, clusters represent directional behavioral archetypes rather than rigid or permanent demographic categories.
+                - **Digital Divide:** Lower relative search interest may indicate internet access or language disparities rather than lower genuine public need.
+                """
+            )
 
 with tabs[1]:
     st.subheader("Explore Regional Behavioral Profiles")
     st.caption(
-        "💡 **How to read this chart:** Each dot represents a region. States plotted close together share similar relative search behaviors across your selected topics, while distant points represent contrasting regional profiles."
+        "💡 **How to read this chart:** Each dot represents a region. States plotted close together share similar relative search behaviors across your selected topics, while distant points represent contrasting regional profiles. "
+        "*(Note: Points reflect relative search proportion, not raw query counts or demographic size.)*"
     )
     selected_cluster = st.selectbox(
         "Filter by cluster",
@@ -498,6 +995,12 @@ with tabs[1]:
     st.caption(
         "Note: This 2D projection simplifies multiple search topics into two primary dimensions for visual exploration."
     )
+    with st.expander("🔢 View 2D PCA Coordinates & Dimension Loadings", expanded=is_tech):
+        st.dataframe(
+            result[["Region", "Cluster", "PC1", "PC2"]].round(3).sort_values(["Cluster", "Region"]),
+            use_container_width=True,
+            hide_index=True,
+        )
 
     st.subheader("Compare two regions")
     region_names = result["Region"].tolist()
@@ -530,16 +1033,11 @@ with tabs[1]:
 
 with tabs[2]:
     st.subheader("Cluster Topic Fingerprints")
-    st.markdown(
-        """
-        <div style='background:#1e293b;padding:12px 16px;border-radius:8px;margin-bottom:14px;border-left:4px solid #38bdf8;'>
-        <b>💡 How to Read Topic Scores (Relative to National Average):</b><br>
-        <span style='color:#34d399;'>🟢 <b>Positive (+)</b></span>: Search interest is <b>higher</b> than national baseline &nbsp;|&nbsp; 
-        <span style='color:#94a3b8;'>⚪ <b>Zero (0.0)</b></span>: Exactly at national average &nbsp;|&nbsp; 
-        <span style='color:#f87171;'>🔴 <b>Negative (−)</b></span>: Search interest is <b>lower</b> than national baseline
-        </div>
-        """,
-        unsafe_allow_html=True
+    st.info(
+        "💡 **How to Read Topic Scores (Relative to National Baseline):**\n\n"
+        "🟢 **Positive (+):** Search interest is **higher** than national average &nbsp;|&nbsp; "
+        "⚪ **Zero (0.0):** Exactly at national average &nbsp;|&nbsp; "
+        "🔴 **Negative (−):** Search interest is **lower** than national average"
     )
     fig = px.imshow(
         profiles,
@@ -551,13 +1049,50 @@ with tabs[2]:
     )
     st.plotly_chart(fig, use_container_width=True)
 
+    # ── Original-scale profiles alongside standardized (Change 6) ──
+    st.subheader("Cluster Profiles in Original Google Trends Values")
+    st.caption(
+        "The heatmap above uses standardized Z-scores (mean=0, σ=1) to compare topics on equal footing. "
+        "The table below shows **original Google Trends values** (0–100 scale) for easier interpretation. "
+        "Remember: Trends scores are relative proportions, not absolute search counts."
+    )
+    original_profiles = data.copy()
+    original_profiles["Cluster"] = result["Cluster"].values
+    original_means = original_profiles.groupby("Cluster")[TOPICS].mean().round(1)
+    original_means.index.name = "Cluster"
+
+    og_col1, og_col2 = st.columns([1.5, 1])
+    with og_col1:
+        fig_og = px.imshow(
+            original_means,
+            text_auto=".1f",
+            aspect="auto",
+            labels=dict(x="Search Topic", y="Cluster", color="Trends Value"),
+            title="Mean Google Trends Values per Cluster (Original 0–100 Scale)",
+            color_continuous_scale="YlOrRd",
+        )
+        st.plotly_chart(fig_og, use_container_width=True, key="original_scale_heatmap")
+    with og_col2:
+        st.markdown("**How to read these values:**")
+        st.markdown(
+            "- A Trends score of **100** means the topic had the **highest relative share** "
+            "of search activity in that region compared to all other regions.\n"
+            "- A score of **50** means half the relative activity of the peak region.\n"
+            "- These are **not** raw search counts — a score of 30 in Delhi (large population) "
+            "could represent far more actual searches than 80 in a smaller state.\n"
+            "- Scores reflect the **proportion** of a region's search activity devoted to that topic."
+        )
+    with st.expander("🔢 View Numerical Means Matrix (0–100 Trends Scale)", expanded=is_tech):
+        st.dataframe(original_means, use_container_width=True)
+        st.caption("⚠️ Standardized Z-scores (shown in the heatmap above) are used for clustering. Original values are shown here for interpretability only.")
+
     # Radar or Bar Comparison of Cluster Centroids
     st.subheader("Centroid Comparison Across Topics")
     if len(TOPICS) >= 3:
         st.caption("Visual fingerprint of each cluster centroid across standardized feature space.")
         fig_radar = go.Figure()
         radar_topics = TOPICS + [TOPICS[0]]
-        palette = px.colors.qualitative.Set2
+        palette = BRIGHT_PALETTE
         for i, c_idx in enumerate(profiles.index):
             vals = profiles.loc[c_idx].tolist()
             vals.append(vals[0])
@@ -589,7 +1124,7 @@ with tabs[2]:
             color="Cluster",
             barmode="group",
             title="Cluster Centroids Comparison",
-            color_discrete_sequence=px.colors.qualitative.Set2
+            color_discrete_sequence=BRIGHT_PALETTE
         )
         st.plotly_chart(fig_bar_centroid, use_container_width=True, key="cluster_centroid_bar")
 
@@ -602,18 +1137,27 @@ with tabs[2]:
     profile_table = p.rename("Mean standardised interest").reset_index()
     profile_table.columns = ["Topic", "Mean standardised interest"]
     st.write(f"**Cluster {selected}: {int(counts.loc[selected])} regions**")
-    st.dataframe(profile_table, use_container_width=True, hide_index=True)
+    with st.expander(f"🔢 View Cluster {selected} Standardized Feature Centroid (Z-Scores)", expanded=is_tech):
+        st.dataframe(profile_table, use_container_width=True, hide_index=True)
 
     members = result.loc[result["Cluster"] == selected, "Region"].sort_values().tolist()
     st.write("**Member regions**")
     st.write(", ".join(members))
 
 with tabs[3]:
-    st.subheader("Strategic Action Matrix & Policy Simulator")
+    st.subheader("💡 Strategic Exploration & Brainstorming Prompts")
     st.caption(
-        "Bridge unsupervised clustering outputs with real-world decision-making. "
+        "Bridge unsupervised clustering outputs with real-world decision thinking. "
         "Select a strategic domain or customize weights to calculate priority tiers, "
-        "explore actionable playbooks, and export regional intervention plans."
+        "explore heuristic brainstorming playbooks, and export regional screening plans."
+    )
+
+    st.warning(
+        "⚠️ **Methodological Notice — Heuristic Brainstorming Prompts:**\n\n"
+        "The priority tiers, policy directives, and business playbooks shown in this tab are generated using simple heuristic rule sets. "
+        "**They are exploratory brainstorming prompts, not conclusions supported or proven by the clustering algorithm.** "
+        "Unsupervised clustering groups regions strictly by relative search similarity. Real-world decisions must always triangulate these prompts "
+        "with official census registries, economic indicators, field surveys, and feasibility studies."
     )
 
     is_uploaded = uploaded is not None
@@ -935,20 +1479,23 @@ with tabs[3]:
             "Topic": TOPICS,
             "Assigned Weight": [active_weights.get(t, 0.0) for t in TOPICS]
         })
-        st.dataframe(weight_df, hide_index=True, use_container_width=True)
+        with st.expander("🔢 View Assigned Topic Weights", expanded=is_tech):
+            st.dataframe(weight_df, hide_index=True, use_container_width=True)
 
-    st.subheader("Actionable Strategic Playbook")
+    st.subheader("💡 Exploratory Strategic Playbook (Brainstorming Prompts)")
+    st.caption("Heuristic suggestions based on key topic drivers. Treat these as prompts for discussion, not model conclusions.")
     p_col1, p_col2 = st.columns(2)
     with p_col1:
-        st.markdown("#### 🏛️ Public Policy & Governance Directives")
+        st.markdown("#### 🏛️ Public Policy & Governance Brainstorming Prompts")
         for act in policy_actions:
             st.markdown(f"- {act}")
     with p_col2:
-        st.markdown("#### 💼 Commercial & Go-To-Market Playbook")
+        st.markdown("#### 💼 Commercial & GTM Brainstorming Prompts")
         for act in biz_actions:
             st.markdown(f"- {act}")
 
-    st.subheader("Regional Strategic Action Plan")
+    st.subheader("Regional Priority Ranking & Screening Prompts")
+    st.caption("Rule-based prioritization tiers (Tiers 1–3) to help guide deeper exploratory investigation.")
     filter_tier = st.selectbox(
         "Filter Action Plan by Tier",
         ["All Tiers", "Tier 1: High Priority", "Tier 2: Moderate Priority", "Tier 3: Emerging / Baseline"],
@@ -962,13 +1509,22 @@ with tabs[3]:
         "Region", "Cluster", "Priority_Score", "Priority_Tier", "Key_Driver", "Tailored_Action"
     ]].sort_values(by="Priority_Score", ascending=False)
 
-    st.dataframe(plan_table, hide_index=True, use_container_width=True)
+    if not is_tech:
+        exec_plan_table = display_plan[[
+            "Region", "Cluster", "Priority_Tier", "Key_Driver", "Tailored_Action"
+        ]].copy()
+        exec_plan_table.rename(columns={"Cluster": "Persona"}, inplace=True)
+        st.dataframe(exec_plan_table, hide_index=True, use_container_width=True)
+        with st.expander("🔢 View Detailed Priority Scores & Mathematical Ranking Values", expanded=False):
+            st.dataframe(plan_table, hide_index=True, use_container_width=True)
+    else:
+        st.dataframe(plan_table, hide_index=True, use_container_width=True)
 
     export_csv = plan_table.to_csv(index=False).encode("utf-8")
     st.download_button(
         label="📥 Download Strategic Action Plan (CSV)",
         data=export_csv,
-        file_name="strategic_regional_action_plan.csv",
+        file_name="rise_strategic_regional_action_plan.csv",
         mime="text/csv",
         help="Download the prioritized intervention plan for reporting and presentation.",
         key="download_action_plan_csv",
@@ -1055,13 +1611,13 @@ Please synthesize these results into an executive briefing covering:
 with tabs[5]:
     st.subheader("🇮🇳 India Regional Cluster Infographic Map")
     st.caption(
-        "Interactive geospatial infographic displaying regional search-interest clusters with crisp state boundaries, "
-        "cluster distribution metrics, and detailed topic breakdown profiles."
+        "Interactive geospatial infographic displaying regional search-interest clusters with crisp state boundaries. "
+        "*(Note: Mapped scores reflect relative search share within each state on a 0–100 scale, not total query counts or census population demand.)*"
     )
     geojson_path = os.path.join("data", "india_states.geojson")
 
     if not os.path.exists(geojson_path):
-        st.error("India GeoJSON file not found.")
+        st.info("ℹ️ Regional boundary GeoJSON file (`data/india_states.geojson`) not found. Geospatial map display is available when running with full project assets.")
     else:
         with open(geojson_path, "r", encoding="utf-8") as f:
             india_geojson = json.load(f)
@@ -1256,7 +1812,7 @@ with tabs[5]:
                                 color="Cluster_Label",
                                 color_discrete_map=color_discrete_map,
                                 custom_data=["hover_info"],
-                                title="Regional Search-Interest Clusters (India)",
+                                title="RISE — Regional Interest Clusters (India)",
                                 map_style="carto-positron",
                                 zoom=3.8,
                                 center={"lat": 22.5, "lon": 82.0},
@@ -1275,7 +1831,7 @@ with tabs[5]:
                                 color="Cluster_Label",
                                 color_discrete_map=color_discrete_map,
                                 custom_data=["hover_info"],
-                                title="Regional Search-Interest Clusters (India)",
+                                title="RISE — Regional Interest Clusters (India)",
                                 mapbox_style="carto-positron",
                                 zoom=3.8,
                                 center={"lat": 22.5, "lon": 82.0},
@@ -1345,7 +1901,7 @@ with tabs[5]:
                     margin=dict(l=10, r=10, t=20, b=10),
                     paper_bgcolor="rgba(0,0,0,0)",
                     plot_bgcolor="rgba(0,0,0,0)",
-                    font=dict(color="#f8fafc", size=11),
+                    font=dict(size=11),
                 )
                 st.plotly_chart(fig_donut, use_container_width=True)
 
@@ -1382,14 +1938,9 @@ with tabs[5]:
                 )
                 state_row = matched[matched["Map_Region"] == inspect_state].iloc[0]
                 badge_color = color_discrete_map.get(state_row["Cluster_Label"], "#38bdf8")
-                st.markdown(
-                    f"<div style='background:#1e293b;padding:10px 14px;border-radius:8px;border-left:4px solid {badge_color};margin-bottom:10px;'>"
-                    f"<b style='font-size:15px;color:#f8fafc;'>{inspect_state}</b><br>"
-                    f"<span style='color:#94a3b8;font-size:12px;'>Cluster Assignment: </span>"
-                    f"<b style='color:{badge_color};font-size:13px;'>{state_row['Cluster_Label']}</b>"
-                    f"</div>",
-                    unsafe_allow_html=True
-                )
+                with st.container(border=True):
+                    st.markdown(f"**📍 {inspect_state}**")
+                    st.markdown(f"Cluster Assignment: **`{state_row['Cluster_Label']}`**")
                 if state_row["Cluster_Label"] == "No Data Available":
                     st.info("No separate Google Trends search interest data is available for Ladakh (historically bundled with Jammu & Kashmir).")
                 else:
@@ -1410,7 +1961,7 @@ with tabs[5]:
                 color=result["Cluster"].astype(str),
                 title="Regional Cluster Assignments",
                 labels={"Cluster": "Cluster ID"},
-                color_discrete_sequence=px.colors.qualitative.Set2,
+                color_discrete_sequence=BRIGHT_PALETTE,
             )
             st.plotly_chart(fig_bar, use_container_width=True)
 
@@ -1422,65 +1973,357 @@ with tabs[6]:
     if sil > 0.35:
         health_status = "🟢 Strong Separation"
         health_desc = "The discovered clusters represent distinctly separated, well-defined regional profiles."
+        st.success(f"**Diagnostic Assessment: {health_status}**\n\n{health_desc}")
     elif sil > 0.15:
         health_status = "🟡 Balanced / Natural Overlap"
         health_desc = "The clusters capture clear directional behavioral tendencies with expected gradual transitions between neighboring states."
+        st.info(f"**Diagnostic Assessment: {health_status}**\n\n{health_desc}")
     else:
         health_status = "🟠 Subtle Distinction"
         health_desc = "Regional search interest is relatively uniform across the selected topics."
+        st.warning(f"**Diagnostic Assessment: {health_status}**\n\n{health_desc}")
 
-    st.markdown(
-        f"<div style='background:#1e293b;padding:12px 18px;border-radius:10px;border-left:5px solid #38bdf8;margin-bottom:18px;'>"
-        f"<b style='font-size:15px;color:#f8fafc;'>Diagnostic Assessment: {health_status}</b><br>"
-        f"<span style='color:#cbd5e1;font-size:13px;'>{health_desc}</span>"
-        f"</div>",
-        unsafe_allow_html=True
-    )
+    if not is_tech:
+        ec1, ec2, ec3 = st.columns(3)
+        with ec1:
+            st.markdown("**Cluster Separation**")
+            st.markdown(f"### {health_status.split()[0]} {health_status.split()[1]}")
+            st.caption("How distinct groups are from one another geometrically")
+        with ec2:
+            st.markdown("**Cluster Compactness**")
+            cohesion_label = "🟢 High Cohesion" if metrics['dbi'] < 1.0 else "🟡 Moderate Cohesion"
+            st.markdown(f"### {cohesion_label}")
+            st.caption("How tightly states cluster within their group")
+        with ec3:
+            st.markdown("**Visual Map Clarity**")
+            var_label = "🟢 High Fidelity" if metrics['variance'] > 0.6 else "🟡 Moderate Fidelity"
+            st.markdown(f"### {var_label}")
+            st.caption("Fidelity of 2D visualization to multi-topic data")
 
-    m1, m2, m3 = st.columns(3)
-    m1.metric(
-        "Cluster Separation",
-        f"{metrics['silhouette']:.2f}",
-        help="Silhouette Score: Measures how distinct clusters are from each other (-1 to +1). Higher values mean clearer separation."
-    )
-    m2.metric(
-        "Cluster Cohesion",
-        f"{metrics['dbi']:.2f}",
-        help="Davies-Bouldin Index: Measures how tightly grouped states are within their cluster. Lower values indicate tighter, more coherent groups."
-    )
-    m3.metric(
-        "2D Variance Captured",
-        f"{metrics['variance']:.0%}",
-        help="Percentage of the overall multi-topic behavioral variation captured in the 2D visual charts."
-    )
+        with st.expander("🔢 View Mathematical Validation Metrics (Silhouette, DBI, Variance)", expanded=False):
+            m1, m2, m3 = st.columns(3)
+            m1.metric(
+                "Cluster Separation (Silhouette)",
+                f"{metrics['silhouette']:.3f}",
+                help="Silhouette Score: Measures how distinct clusters are from each other (-1 to +1). Higher values mean clearer separation."
+            )
+            m2.metric(
+                "Cluster Cohesion (Davies-Bouldin)",
+                f"{metrics['dbi']:.3f}",
+                help="Davies-Bouldin Index: Measures how tightly grouped states are within their cluster. Lower values indicate tighter, more coherent groups."
+            )
+            m3.metric(
+                "2D Variance Captured (PCA)",
+                f"{metrics['variance']:.1%}",
+                help="Percentage of the overall multi-topic behavioral variation captured in the 2D visual charts."
+            )
+            st.caption(f"Optimization Objective ({metrics['objective_name']}): {metrics['objective']:.2f} · Stability runs: {n_init}")
+    else:
+        m1, m2, m3 = st.columns(3)
+        m1.metric(
+            "Cluster Separation",
+            f"{metrics['silhouette']:.2f}",
+            help="Silhouette Score: Measures how distinct clusters are from each other (-1 to +1). Higher values mean clearer separation."
+        )
+        m2.metric(
+            "Cluster Cohesion",
+            f"{metrics['dbi']:.2f}",
+            help="Davies-Bouldin Index: Measures how tightly grouped states are within their cluster. Lower values indicate tighter, more coherent groups."
+        )
+        m3.metric(
+            "2D Variance Captured",
+            f"{metrics['variance']:.0%}",
+            help="Percentage of the overall multi-topic behavioral variation captured in the 2D visual charts."
+        )
 
+    # ── Plain-Language Guide for Metrics (What they can and cannot tell you) ──
+    with st.expander("📖 Plain-Language Guide: What Each Metric Can and Cannot Tell You", expanded=False):
+        st.markdown(
+            """
+            | Metric | What It CAN Tell You | What It CANNOT Tell You |
+            | :--- | :--- | :--- |
+            | **Silhouette Score** `(-1 to +1)` | Measures how cleanly separated and distinct the clusters are geometrically. Values > 0.2 indicate that regions are closer to their own cluster center than to neighboring clusters. | Whether the groups make real-world socio-economic sense, or if K is the 'true' demographic number. In real human data with gradual geographic transitions, scores between 0.2 and 0.4 are completely normal. |
+            | **Davies–Bouldin Index (DBI)** | The ratio of within-cluster spread to between-cluster distance (lower is better, indicating tighter, more isolated groups). | Cannot evaluate non-Euclidean geometries (like Manhattan distance), and a low score does not guarantee real-world policy usefulness. |
+            | **Inertia / WCSS** | Total internal compactness (sum of distances from each state to its group center). | Cannot pick the best K on its own (it always drops as K increases, reaching 0 when K=N). Furthermore, squared Euclidean WCSS and Manhattan L1 inertia cannot be compared against each other. |
+            | **2D PCA Projection Variance** | What fraction of total multi-topic behavioral variation is retained when compressing 6 dimensions down to 2 for flat-screen exploration. | Does not perform the clustering (clustering runs in the full dimensional space), and does not show variations contained in the omitted higher dimensions. |
+            | **Adjusted Rand Index (ARI Stability)** | How consistently independent random starting points converge on the same regional groupings (reproducibility across runs). | Cannot tell you if the dataset itself is biased or if Google Trends searches reflect ground-truth reality. High stability simply confirms the algorithm's partition is mathematically robust. |
+            """
+        )
+
+    # ── K Comparison: compare multiple K values in one run (Change 1 & 3) ──
+    max_k_compare = min(8, len(data) - 1)
+    if max_k_compare >= 2:
+        X_compare = st.session_state.scaled
+        k_range = list(range(2, max_k_compare + 1))
+        k_comparison_rows = []
+        for k_val in k_range:
+            # 1. K-Means (Academic Baseline)
+            km = KMeans(n_clusters=k_val, random_state=42, n_init=n_init)
+            km_labels = km.fit_predict(X_compare)
+            km_inertia = float(km.inertia_)
+            km_sil, km_dbi = safe_metrics(X_compare, km_labels, "euclidean")
+
+            # 2. K-Medians (Manhattan L1 Outlier Comparison)
+            kmed_labels, _, kmed_inertia = fit_kmedians_best(X_compare, k_val, n_init=n_init)
+            kmed_sil, kmed_dbi = safe_metrics(X_compare, kmed_labels, "manhattan")
+
+            k_comparison_rows.append({
+                "K": k_val,
+                "K-Means WCSS (L2²)": round(km_inertia, 2),
+                "K-Means Silhouette": round(km_sil, 3) if not np.isnan(km_sil) else None,
+                "K-Means DBI (Euclidean)": round(km_dbi, 3) if not np.isnan(km_dbi) else None,
+                "K-Medians L1 Inertia": round(kmed_inertia, 2),
+                "K-Medians Silhouette": round(kmed_sil, 3) if not np.isnan(kmed_sil) else None,
+                "K-Medians DBI (Euclidean metric)*": round(kmed_dbi, 3) if not np.isnan(kmed_dbi) else None,
+            })
+        k_comp_df = pd.DataFrame(k_comparison_rows)
+
+        with st.expander("📊 Compare Alternative Group Counts (K = 2 to 8) — Technical Validation", expanded=is_tech):
+            st.caption(
+                "Evaluate clustering quality across K values (2 to 8). "
+                "Below, **K-Means (Standard Euclidean baseline)** and **K-Medians (Manhattan L1 outlier-resilient comparison)** "
+                "are computed side-by-side to justify the chosen number of clusters."
+            )
+            # Objective Function Warning Note
+            st.warning(
+                "⚠️ **Note on Objective Functions & Inertia:**\n\n"
+                "- **K-Means WCSS** measures the sum of squared Euclidean distances: $\\sum_{x_i \\in C_k} \\|x_i - \\mu_k\\|_2^2$.\n"
+                "- **K-Medians $L_1$ Inertia** measures the sum of absolute Manhattan distances: $\\sum_{x_i \\in C_k} \\|x_i - m_k\\|_1$.\n\n"
+                "Because they optimize fundamentally different objectives with different mathematical units, **their raw values cannot be compared against each other**. "
+                "Instead, observe the rate of decrease (elbow curvature) for each algorithm independently."
+            )
+
+            # Highlight the currently selected K
+            st.markdown(f"**Currently selected in sidebar: K = {k} ({algorithm})** (highlighted below)")
+            st.dataframe(
+                k_comp_df.style.apply(
+                    lambda row: ["background-color: rgba(79, 70, 229, 0.14); font-weight: bold;" if row["K"] == k else "" for _ in row],
+                    axis=1
+                ),
+                hide_index=True,
+                use_container_width=True,
+            )
+            st.caption(
+                "* **Note on DBI for K-Medians:** `sklearn.metrics.davies_bouldin_score` evaluates cluster dispersion using Euclidean geometry. "
+                "For K-Medians (which optimizes Manhattan distance), DBI provides a standard Euclidean compactness benchmark, but does not measure L1 separation."
+            )
+
+            # Comparative line charts
+            k_chart_col1, k_chart_col2 = st.columns(2)
+            with k_chart_col1:
+                fig_sil_compare = go.Figure()
+                fig_sil_compare.add_trace(go.Scatter(
+                    x=k_comp_df["K"], y=k_comp_df["K-Means Silhouette"],
+                    mode="lines+markers", name="K-Means (Euclidean)",
+                    line=dict(color="#4F46E5", width=2)
+                ))
+                fig_sil_compare.add_trace(go.Scatter(
+                    x=k_comp_df["K"], y=k_comp_df["K-Medians Silhouette"],
+                    mode="lines+markers", name="K-Medians (Manhattan)",
+                    line=dict(color="#10B981", width=2, dash="dash")
+                ))
+                fig_sil_compare.add_vline(x=k, line_dash="dot", line_color="#f59e0b",
+                                          annotation_text=f"Selected K={k}")
+                fig_sil_compare.update_layout(
+                    title="Silhouette Score vs. K (higher = better separation)",
+                    xaxis_title="K (Clusters)", yaxis_title="Silhouette Score",
+                    legend=dict(orientation="h", y=1.12),
+                    height=340
+                )
+                st.plotly_chart(fig_sil_compare, use_container_width=True, key="k_comp_silhouette")
+
+            with k_chart_col2:
+                fig_dbi_compare = go.Figure()
+                fig_dbi_compare.add_trace(go.Scatter(
+                    x=k_comp_df["K"], y=k_comp_df["K-Means DBI (Euclidean)"],
+                    mode="lines+markers", name="K-Means (Euclidean DBI)",
+                    line=dict(color="#4F46E5", width=2)
+                ))
+                fig_dbi_compare.add_trace(go.Scatter(
+                    x=k_comp_df["K"], y=k_comp_df["K-Medians DBI (Euclidean metric)*"],
+                    mode="lines+markers", name="K-Medians (evaluated with Euclidean DBI)",
+                    line=dict(color="#10B981", width=2, dash="dash")
+                ))
+                fig_dbi_compare.add_vline(x=k, line_dash="dot", line_color="#f59e0b",
+                                          annotation_text=f"Selected K={k}")
+                fig_dbi_compare.update_layout(
+                    title="Davies-Bouldin Index (Euclidean metric) vs. K (lower = tighter clusters)",
+                    xaxis_title="K (Clusters)", yaxis_title="DBI Score",
+                    legend=dict(orientation="h", y=1.12),
+                    height=340
+                )
+                st.plotly_chart(fig_dbi_compare, use_container_width=True, key="k_comp_dbi")
+
+            # Recommendation and justification text (clearly separating algorithmic calculation from analyst interpretation)
+            best_km_sil_k = k_comp_df.loc[k_comp_df["K-Means Silhouette"].idxmax(), "K"] if k_comp_df["K-Means Silhouette"].notna().any() else k
+            best_km_dbi_k = k_comp_df.loc[k_comp_df["K-Means DBI (Euclidean)"].idxmin(), "K"] if k_comp_df["K-Means DBI (Euclidean)"].notna().any() else k
+            best_sil_val = k_comp_df.loc[k_comp_df["K"] == best_km_sil_k, "K-Means Silhouette"].values[0]
+            best_dbi_val = k_comp_df.loc[k_comp_df["K"] == best_km_dbi_k, "K-Means DBI (Euclidean)"].values[0]
+
+            st.info(
+                f"**Algorithmic Metrics vs. Human Domain Interpretation:**\n\n"
+                f"1. **Algorithmic Calculations:**\n"
+                f"   - Standard **K-Means** cluster separation is mathematically highest at **K = {int(best_km_sil_k)}** (Silhouette: {best_sil_val:.3f}).\n"
+                f"   - Intra-cluster compactness is mathematically optimal at **K = {int(best_km_dbi_k)}** (DBI: {best_dbi_val:.3f}).\n\n"
+                f"2. **Analyst / Stakeholder Interpretation:**\n"
+                f"   - If choosing **K = {k}**, this represents a **qualitative analytical trade-off** chosen by the user, not an automated calculation. "
+                f"Supporting reasons for selecting K = {k}: it groups 36 regional units into manageable, distinct behavioral archetypes "
+                f"without over-fragmenting small cohorts into single-state clusters, making the results directly interpretable for governance and strategic resource allocation."
+            )
+
+    # ── Active-dataset stability: ARI across random starts (Change 2) ──
+    st.subheader("Grouping Reliability Check")
+    n_stability_runs = 20
+    X_stab = st.session_state.scaled
+    stab_labels_list = []
+    for seed in range(n_stability_runs):
+        if algorithm == "K-Means (Euclidean)":
+            km_s = KMeans(n_clusters=k, random_state=seed, n_init=1)
+            stab_labels_list.append(km_s.fit_predict(X_stab))
+        else:
+            sl, _, _ = k_medians(X_stab, k, max_iter=100, random_state=seed)
+            stab_labels_list.append(sl)
+
+    # Pairwise ARI
+    ari_scores = []
+    for i in range(n_stability_runs):
+        for j in range(i + 1, n_stability_runs):
+            ari_scores.append(adjusted_rand_score(stab_labels_list[i], stab_labels_list[j]))
+    mean_ari = float(np.mean(ari_scores))
+    std_ari = float(np.std(ari_scores))
+    min_ari = float(np.min(ari_scores))
+
+    if not is_tech:
+        if mean_ari > 0.9:
+            st.success("✅ **Very High Reliability:** Repeating the analysis consistently produces the same regional groups.")
+        elif mean_ari > 0.7:
+            st.info("🟡 **Moderate Reliability:** Main groups are consistent, with minor shifts among border regions.")
+        else:
+            st.warning("🟠 **Sensitive Grouping:** Assignments vary across runs. Try choosing fewer groups for clearer separation.")
+    else:
+        if mean_ari > 0.9:
+            st.success(f"✅ **Highly stable:** Mean ARI = {mean_ari:.4f} across {n_stability_runs} runs. The same groupings recur reliably.")
+        elif mean_ari > 0.7:
+            st.warning(f"⚠️ **Moderately stable:** Mean ARI = {mean_ari:.4f}. Most runs agree, but some boundary states shift between clusters.")
+        else:
+            st.error(f"🔴 **Low stability:** Mean ARI = {mean_ari:.4f}. Cluster assignments vary significantly across random starts. Consider fewer clusters or more initializations.")
+
+    with st.expander("🔬 View Reproducibility Math & ARI Distribution", expanded=is_tech):
+        st.caption(
+            "Measures whether the same cluster assignments recur across independent random starts "
+            "on the **currently loaded dataset** — not saved benchmark results."
+        )
+        ari_col1, ari_col2, ari_col3 = st.columns(3)
+        ari_col1.metric("Mean Pairwise ARI", f"{mean_ari:.4f}",
+                        help="Average agreement between all pairs of runs. 1.0 = identical assignments every time.")
+        ari_col2.metric("Std Dev ARI", f"{std_ari:.4f}",
+                        help="Spread of agreement scores. Low = consistent.")
+        ari_col3.metric("Min ARI", f"{min_ari:.4f}",
+                        help="Worst-case agreement between any two runs.")
+
+        fig_ari_hist = px.histogram(
+            x=ari_scores, nbins=20,
+            title=f"Distribution of Pairwise ARI Scores ({n_stability_runs} runs, {len(ari_scores)} pairs)",
+            labels={"x": "Adjusted Rand Index", "y": "Count"},
+        )
+        fig_ari_hist.add_vline(x=mean_ari, line_dash="dash", line_color="#f59e0b",
+                               annotation_text=f"Mean = {mean_ari:.3f}")
+        st.plotly_chart(fig_ari_hist, use_container_width=True, key="ari_histogram")
+
+    # Legacy saved benchmark (kept but clearly labeled)
     stability_path = os.path.join("data", "batch_stability.csv")
     if os.path.exists(stability_path):
-        stability = pd.read_csv(stability_path)
-        st.subheader("Saved best-of-20 batch stability")
-        st.dataframe(stability.round(4), use_container_width=True, hide_index=True)
-        fig = px.line(
-            stability, x="K", y="Mean ARI", markers=True,
-            title="Mean agreement across independent best-of-20 batches"
-        )
-        st.plotly_chart(fig, use_container_width=True)
-        st.caption(
-            "These are previously computed project results from the 36-region India benchmark dataset, "
-            "not a stability estimate for newly uploaded datasets."
-        )
+        with st.expander("📂 Saved Benchmark Stability (pre-computed, 36-region India dataset)", expanded=False):
+            stability = pd.read_csv(stability_path)
+            st.caption(
+                "These are pre-computed results from the project benchmark dataset, "
+                "not from the currently loaded data. Use the active-dataset ARI above for your analysis."
+            )
+            st.dataframe(stability.round(4), use_container_width=True, hide_index=True)
+            fig = px.line(
+                stability, x="K", y="Mean ARI", markers=True,
+                title="Benchmark: mean agreement across best-of-20 batches"
+            )
+            st.plotly_chart(fig, use_container_width=True)
 
-    st.subheader("Download current analysis")
+    # ── Reproducibility Report Download (Change 8) ──
+    st.subheader("Reproducibility & Export")
+    if algorithm == "K-Means (Euclidean)":
+        seed_protocol = f"random_state=42 (scikit-learn KMeans with n_init={n_init} internal restarts)"
+    else:
+        seed_protocol = f"0 through {n_init - 1} (custom best-of-{n_init} restarts via np.random.default_rng(seed))"
+
+    report_lines = [
+        "# Reproducibility Report — RISE (Regional Interest Search Explorer)",
+        f"Generated: {pd.Timestamp.now().isoformat()}",
+        "",
+        "## 1. Data Source",
+        f"- Source: {data_source}",
+        f"- Region column detected: {preprocess_meta['region_col_detected']}",
+        f"- Raw rows: {preprocess_meta['n_raw_rows']}",
+        f"- Final valid regions: {preprocess_meta['final_region_count']}",
+        f"- Duplicates dropped: {preprocess_meta['duplicates_dropped']} ({preprocess_meta['duplicate_policy']})",
+        "",
+        "## 2. Topics & Preprocessing",
+        f"- Active topics ({len(TOPICS)}): {', '.join(TOPICS)}",
+        f"- '<1' conversions to 0.5: {preprocess_meta['total_lt1']} cells",
+        f"- Missing values filled with 0.0: {preprocess_meta['total_missing']} cells",
+        f"- Fill rationale: {preprocess_meta['fill_strategy']}",
+        f"- Feature scaling: {preprocess_meta['scaling']}",
+    ]
+    if preprocess_meta["excluded_columns"]:
+        report_lines.append(f"- Excluded columns: {', '.join(preprocess_meta['excluded_columns'])}")
+    report_lines += [
+        "",
+        "## 3. Algorithm & Parameters",
+        f"- Algorithm: {algorithm}",
+        f"- Number of clusters (K): {k}",
+        f"- Distance metric: {metrics['distance']}",
+        f"- Initializations (n_init): {n_init}",
+        f"- Random seed / restart protocol: {seed_protocol}",
+        "",
+        "## 4. Quality Metrics",
+        f"- Objective ({metrics['objective_name']}): {metrics['objective']:.4f}",
+        f"- Silhouette Score: {metrics['silhouette']:.4f}",
+        f"- Davies-Bouldin Index (Euclidean metric): {metrics['dbi']:.4f}",
+        f"- PCA Explained Variance (2D): {metrics['variance']:.4f}",
+        f"- Active-dataset stability (mean ARI, {n_stability_runs} runs): {mean_ari:.4f} ± {std_ari:.4f}",
+        "",
+        "## 5. Cluster Assignments",
+    ]
+    for _, row in result[["Region", "Cluster"]].sort_values(["Cluster", "Region"]).iterrows():
+        report_lines.append(f"- {row['Region']}: Cluster {int(row['Cluster'])}")
+
+    report_lines += [
+        "",
+        "## 6. Limitations",
+        "- Google Trends values are relative (not absolute search counts).",
+        "- Cluster results depend on selected topics, time range, and K.",
+        "- Clusters are exploratory groupings, not permanent categories.",
+        "- Missing-value fill with 0.0 assumes negligible interest; verify this assumption.",
+        "- Davies-Bouldin Index uses Euclidean geometry in this implementation.",
+    ]
+
+    report_text = "\n".join(report_lines)
+    st.download_button(
+        "📋 Download Reproducibility Report (.txt)",
+        report_text.encode("utf-8"),
+        file_name="rise_reproducibility_report.txt",
+        mime="text/plain",
+        key="download_reproducibility_report",
+    )
+
     drop_cols = [c for c in ["PC1", "PC2"] + [f"{t}_z" for t in TOPICS] if c in result.columns]
     st.download_button(
         "Download regional assignments (CSV)",
         result.drop(columns=drop_cols).to_csv(index=False).encode("utf-8"),
-        file_name="regional_cluster_assignments.csv",
+        file_name="rise_regional_cluster_assignments.csv",
         mime="text/csv",
     )
     st.download_button(
         "Download cluster profiles (CSV)",
         profiles.to_csv().encode("utf-8"),
-        file_name="cluster_profiles.csv",
+        file_name="rise_cluster_profiles.csv",
         mime="text/csv",
     )
 
